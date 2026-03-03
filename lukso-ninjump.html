@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NINJUMP · LUKSO</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Share+Tech+Mono&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:    #0d0d12;
+  --paper:  #f2ede4;
+  --red:    #c0392b;
+  --gold:   #d4a017;
+  --mist:   #8899aa;
+}
+* { margin:0; padding:0; box-sizing:border-box; touch-action:none; }
+body {
+  background:var(--ink);
+  display:flex; flex-direction:column; align-items:center;
+  min-height:100vh; overflow:hidden; user-select:none;
+  font-family:'Zen Antique',serif;
+}
+
+/* Subtle paper texture via CSS noise */
+body::before {
+  content:''; position:fixed; inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:0;
+}
+
+header {
+  width:100%; max-width:380px;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 14px 6px;
+  position:relative; z-index:10;
+  border-bottom:1px solid rgba(212,160,23,0.2);
+}
+.logo {
+  font-family:'Zen Antique',serif;
+  font-size:1.4rem; color:#c8b060;
+  text-shadow:0 0 20px rgba(200,176,96,0.4);
+  letter-spacing:0.06em; line-height:1;
+}
+.logo-sub {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.38rem; letter-spacing:0.22em;
+  color:rgba(200,176,96,0.35); display:block; margin-top:2px;
+}
+.hud { display:flex; gap:10px; }
+.hud-box { text-align:center; }
+.hud-label { font-family:'Share Tech Mono',monospace; font-size:0.35rem;
+  letter-spacing:0.18em; color:rgba(200,176,96,0.4); display:block; }
+.hud-val { font-family:'Zen Antique',serif; font-size:1.1rem;
+  color:#c8b060; text-shadow:0 0 8px rgba(200,176,96,0.4); display:block; min-width:44px; }
+
+#canvas-wrap { position:relative; z-index:5; }
+canvas { display:block; }
+
+#overlay {
+  position:absolute; inset:0;
+  background:rgba(13,13,18,0.9); backdrop-filter:blur(6px);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  z-index:20;
+}
+#overlay.hidden { display:none; }
+
+/* Ink circle decoration */
+.ink-circle {
+  width:90px; height:90px; border-radius:50%;
+  border:2px solid rgba(200,176,96,0.3);
+  display:flex; align-items:center; justify-content:center;
+  font-size:2.6rem; margin-bottom:14px;
+  position:relative;
+  box-shadow:0 0 30px rgba(200,176,96,0.1), inset 0 0 20px rgba(0,0,0,0.5);
+}
+.ink-circle::before {
+  content:'';
+  position:absolute; inset:5px; border-radius:50%;
+  border:1px solid rgba(200,176,96,0.15);
+}
+
+.ov-title {
+  font-family:'Zen Antique',serif;
+  font-size:2rem; letter-spacing:0.15em; color:#c8b060;
+  text-shadow:0 0 24px rgba(200,176,96,0.4);
+  margin-bottom:3px; line-height:1;
+}
+.ov-sub {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.44rem; letter-spacing:0.22em;
+  color:rgba(200,176,96,0.35); margin-bottom:20px;
+}
+.ov-stats { display:none; gap:16px; margin-bottom:20px; }
+.ov-stats.show { display:flex; }
+.ov-stat { text-align:center; padding:8px 16px;
+  border:1px solid rgba(200,176,96,0.2);
+  background:rgba(200,176,96,0.04); }
+.ov-stat-num { font-family:'Zen Antique',serif; font-size:1.7rem;
+  color:#c8b060; text-shadow:0 0 10px rgba(200,176,96,0.4); display:block; }
+.ov-stat-label { font-family:'Share Tech Mono',monospace;
+  font-size:0.38rem; letter-spacing:0.15em; color:rgba(200,176,96,0.4); }
+
+.ov-btn {
+  font-family:'Zen Antique',serif; font-size:0.9rem; letter-spacing:0.2em;
+  background:transparent; border:1px solid rgba(200,176,96,0.4);
+  color:#c8b060; padding:11px 32px; cursor:pointer;
+  transition:all 0.15s; margin-bottom:4px;
+  text-shadow:0 0 8px rgba(200,176,96,0.3);
+}
+.ov-btn:hover { background:rgba(200,176,96,0.1); border-color:#c8b060; }
+
+.ov-hint { font-family:'Share Tech Mono',monospace;
+  font-size:0.4rem; letter-spacing:0.15em;
+  color:rgba(136,153,170,0.6); margin-top:10px; }
+
+/* Tap hint */
+#tap-hint {
+  font-family:'Share Tech Mono',monospace; font-size:0.42rem;
+  letter-spacing:0.15em; color:rgba(136,153,170,0.45);
+  padding:6px 0 8px; z-index:10; position:relative;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">忍 NINJUMP
+    <span class="logo-sub">LUKSO ARCADE · 道</span>
+  </div>
+  <div class="hud">
+    <div class="hud-box">
+      <span class="hud-label">ALTURA</span>
+      <span class="hud-val" id="score-el">0</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">MEJOR</span>
+      <span class="hud-val" id="hi-el">0</span>
+    </div>
+  </div>
+</header>
+
+<div id="canvas-wrap">
+  <canvas id="game"></canvas>
+  <div id="overlay">
+    <div class="ink-circle" id="ov-icon">忍</div>
+    <div class="ov-title" id="ov-title">NINJUMP</div>
+    <div class="ov-sub"   id="ov-sub">LUKSO · SUBE SIN FIN</div>
+    <div class="ov-stats" id="ov-stats">
+      <div class="ov-stat">
+        <span class="ov-stat-num" id="ov-score">0</span>
+        <span class="ov-stat-label">ALTURA</span>
+      </div>
+      <div class="ov-stat">
+        <span class="ov-stat-num" id="ov-combo">0</span>
+        <span class="ov-stat-label">COMBO</span>
+      </div>
+    </div>
+    <button class="ov-btn" onclick="startGame()">▶ COMENZAR</button>
+  document.getElementById('ov-hint').textContent   = 'CUALQUIER FLECHA · ESPACIO · TOCA PARA SALTAR';
+  </div>
+</div>
+
+<div id="tap-hint">[ TOCA · ESPACIO · CLICK ]</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════════════════
+const canvas = document.getElementById('game');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('canvas-wrap');
+
+let W, H;
+function resize() {
+  W = Math.min(window.innerWidth, 380);
+  H = Math.min(window.innerHeight - 110, 580);
+  H = Math.max(H, 420);
+  canvas.width  = W;
+  canvas.height = H;
+  wrap.style.width  = W + 'px';
+  wrap.style.height = H + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+let hiScore = parseInt(localStorage.getItem('nj_hi') || '0');
+document.getElementById('hi-el').textContent = hiScore;
+
+// ═══════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════
+let state = 'start';
+let score = 0, combo = 0, maxCombo = 0;
+let frameCount = 0, animId = null;
+let scrollY = 0;   // world offset
+let speed  = 0;    // upward scroll speed (increases over time)
+
+// ── NINJA
+let ninja = {};
+
+// ── OBSTACLES (shurikens, birds, bombs)
+let obstacles = [];
+
+// ── PLATFORMS (bamboo segments on walls)
+let platforms = [];
+
+// ── PARTICLES
+let particles = [];
+
+// ── BACKGROUND LAYERS
+let bgLayers = []; // cherry blossoms, mist layers
+
+// Wall config
+const WALL_W = () => W * 0.10;
+const WALL_R = () => W - WALL_W();  // right wall x
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+function initNinja() {
+  ninja = {
+    x:       WALL_W() + 2,   // start on left wall
+    y:       H * 0.65,
+    vy:      0,
+    vx:      0,
+    wall:    'left',         // 'left' | 'right'
+    w:       W * 0.07,
+    h:       W * 0.09,
+    alive:   true,
+    runFrame: 0,
+    jumpCooldown: 0,
+    slashTimer: 0,           // visual slash on jump
+    trail:   [],             // motion trail
+    invincible: 0,
+    stars:   0,              // star pickups
+  };
+}
+
+function initPlatforms() {
+  platforms = [];
+  // Generate initial platforms stretching upward
+  for (let i = 0; i < 20; i++) {
+    spawnPlatform(H * 0.7 - i * H * 0.14);
+  }
+}
+
+function spawnPlatform(y) {
+  const side   = Math.random() > 0.5 ? 'left' : 'right';
+  const len    = W * (0.15 + Math.random() * 0.20);
+  const px     = side === 'left' ? WALL_W() : WALL_R() - len;
+  platforms.push({ x:px, y, w:len, h:H*0.022, side,
+    type: Math.random() > 0.85 ? 'break' : 'solid',
+    broken: false, breakTimer: 0,
+    // Decoration: bamboo knot positions
+    knots: Array.from({length: Math.floor(len/18)+1}, (_,i)=>i*18),
+  });
+}
+
+function initBGLayers() {
+  bgLayers = [];
+  // Three parallax layers of ink wash mountains + mist
+  for (let l = 0; l < 3; l++) {
+    bgLayers.push({
+      layer: l,
+      speed: [0.1, 0.25, 0.5][l],
+      peaks: Array.from({length: 8}, (_, i) => ({
+        x: i * W * 0.16 + Math.random() * W * 0.08,
+        h: H * (0.2 + Math.random() * 0.4),
+      })),
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// OBSTACLE SPAWNING
+// ═══════════════════════════════════════════════════
+function spawnObstacle(y) {
+  const t = score < 50  ? 'shuriken' :
+            score < 150 ? (Math.random()>0.5?'shuriken':'bird') :
+                          ['shuriken','bird','bomb'][Math.floor(Math.random()*3)];
+
+  const fromLeft = Math.random() > 0.5;
+  obstacles.push({
+    type: t,
+    x:    fromLeft ? W * 0.2 + Math.random() * W * 0.6 : W * 0.7,
+    y,
+    vx:   t==='shuriken' ? (fromLeft?2:-2)*( 1+score/200) :
+          t==='bird'     ? -(0.8+score/300) : 0,
+    vy:   0,
+    rot:  0, rotSpd: t==='shuriken' ? 0.18 : 0,
+    r:    t==='bomb' ? W*0.04 : W*0.028,
+    alive: true,
+    phase: Math.random()*Math.PI*2,
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// SPAWN STAR PICKUP
+// ═══════════════════════════════════════════════════
+function spawnStar(y) {
+  obstacles.push({
+    type:'star', x: W*0.3+Math.random()*W*0.4, y,
+    vx:0, vy:0, rot:0, rotSpd:0.05, r:W*0.025,
+    alive:true, phase:Math.random()*Math.PI*2,
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// JUMP
+// ═══════════════════════════════════════════════════
+function jump() {
+  if (!ninja.alive) return;
+  if (ninja.jumpCooldown > 0) return;
+
+  // Switch walls
+  const jumpPower = -(H * 0.028);
+
+  if (ninja.wall === 'left') {
+    // Was on left wall → jump to right wall
+    ninja.wall = 'right';
+    ninja.x    = WALL_R() - ninja.w - 2;
+  } else {
+    // Was on right wall → jump to left wall
+    ninja.wall = 'left';
+    ninja.x    = WALL_W() + 2;
+  }
+  ninja.vx = 0;
+  ninja.vy = jumpPower;
+  ninja.jumpCooldown = 8;
+  ninja.slashTimer   = 12;
+  ninja.runFrame     = 0;
+
+  combo++;
+  if (combo > maxCombo) maxCombo = combo;
+
+  // Spawn particle burst
+  spawnJumpParticles(ninja.x + ninja.w/2, ninja.y + ninja.h/2);
+}
+
+// ═══════════════════════════════════════════════════
+// PARTICLES
+// ═══════════════════════════════════════════════════
+function spawnJumpParticles(x, y) {
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 1.5 + Math.random() * 3;
+    particles.push({
+      x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s,
+      r:1+Math.random()*2.5,
+      color:'rgba(200,176,96,',
+      life:1, decay:0.06+Math.random()*0.05,
+      type:'spark',
+    });
+  }
+  // Ink splash
+  for (let i = 0; i < 6; i++) {
+    particles.push({
+      x, y,
+      vx:(Math.random()-0.5)*4,
+      vy:-Math.random()*5-1,
+      r:2+Math.random()*3,
+      color:'rgba(13,13,18,',
+      life:1, decay:0.04+Math.random()*0.04,
+      type:'ink',
+    });
+  }
+}
+
+function spawnDeathParticles(x, y) {
+  for (let i = 0; i < 30; i++) {
+    const a = Math.random()*Math.PI*2, s=2+Math.random()*7;
+    particles.push({
+      x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,
+      r:2+Math.random()*4,
+      color:Math.random()>0.5?'rgba(192,57,43,':'rgba(200,176,96,',
+      life:1,decay:0.03+Math.random()*0.03,type:'death',
+    });
+  }
+}
+
+function spawnStarParticles(x, y) {
+  for (let i = 0; i < 14; i++) {
+    const a = i/14*Math.PI*2;
+    particles.push({
+      x,y,vx:Math.cos(a)*3,vy:Math.sin(a)*3-1,
+      r:1.5+Math.random()*2,color:'rgba(212,160,23,',
+      life:1,decay:0.05,type:'star',
+    });
+  }
+}
+
+function spawnBlossoms(x, y, count) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random()*Math.PI*2, s = 0.5+Math.random()*2;
+    particles.push({
+      x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-1,
+      r:2+Math.random()*3, color:'rgba(220,160,160,',
+      life:1, decay:0.015+Math.random()*0.015, type:'blossom',
+      spin:Math.random()*Math.PI*2, spinSpd:(Math.random()-0.5)*0.1,
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// COLLISION
+// ═══════════════════════════════════════════════════
+function circleRect(cx, cy, cr, rx, ry, rw, rh) {
+  const nx = Math.max(rx, Math.min(cx, rx+rw));
+  const ny = Math.max(ry, Math.min(cy, ry+rh));
+  const dx = cx-nx, dy=cy-ny;
+  return dx*dx+dy*dy < cr*cr;
+}
+
+function hitNinja(ox, oy, or2) {
+  return circleRect(ox, oy, or2, ninja.x+ninja.w*0.15, ninja.y+ninja.h*0.1, ninja.w*0.7, ninja.h*0.8);
+}
+
+// ═══════════════════════════════════════════════════
+// UPDATE
+// ═══════════════════════════════════════════════════
+function update() {
+  if (state !== 'playing') return;
+  frameCount++;
+
+  // Speed ramps slowly from 0.6 to 4.5 over time
+  speed = 0.6 + Math.min(score * 0.008, 3.9);
+
+  // ── SCROLL
+  scrollY += speed;
+  score    = Math.floor(scrollY / 30);
+  document.getElementById('score-el').textContent = score;
+  if (score > hiScore) {
+    hiScore = score;
+    localStorage.setItem('nj_hi', hiScore);
+    document.getElementById('hi-el').textContent = hiScore;
+  }
+
+  // ── NINJA PHYSICS
+  if (ninja.alive) {
+    const GRAV = H * 0.001;
+    ninja.vy += GRAV;
+    ninja.y  += ninja.vy + speed; // scroll offset applied
+    ninja.x  += ninja.vx;
+    ninja.vx *= 0.85;
+
+    if (ninja.jumpCooldown > 0) ninja.jumpCooldown--;
+    if (ninja.slashTimer   > 0) ninja.slashTimer--;
+    if (ninja.invincible   > 0) ninja.invincible--;
+
+    // Wall stick — ninja always clings to wall side
+    if (ninja.wall === 'left') {
+      ninja.x = WALL_W() + 1;
+      ninja.vx = 0;
+    } else {
+      ninja.x = WALL_R() - ninja.w - 1;
+      ninja.vx = 0;
+    }
+
+    // Constrain Y to screen
+    if (ninja.y < H * 0.1) ninja.y = H * 0.1;
+
+    // Fell off bottom
+    if (ninja.y > H + 20) {
+      killNinja();
+    }
+
+    ninja.runFrame += 0.3;
+
+    // Motion trail
+    ninja.trail.push({x:ninja.x+ninja.w/2, y:ninja.y+ninja.h/2, t:1});
+    if (ninja.trail.length > 8) ninja.trail.shift();
+    ninja.trail.forEach(t => t.t -= 0.12);
+    ninja.trail = ninja.trail.filter(t => t.t > 0);
+  }
+
+  // ── PLATFORMS
+  platforms.forEach(p => {
+    p.y += speed;
+    if (p.breakTimer > 0) {
+      p.breakTimer--;
+      if (p.breakTimer <= 0) p.broken = true;
+    }
+    // Platform landing
+    if (ninja.alive && !p.broken) {
+      const onTop = ninja.x < p.x+p.w && ninja.x+ninja.w > p.x &&
+                    ninja.y+ninja.h >= p.y && ninja.y+ninja.h <= p.y+p.h+8 &&
+                    ninja.vy >= 0;
+      if (onTop) {
+        // Only land if on correct wall side
+        const pSide = p.side;
+        if (ninja.wall === pSide) {
+          ninja.y  = p.y - ninja.h;
+          ninja.vy = 0;
+          if (p.type === 'break') { p.breakTimer = 20; }
+          spawnBlossoms(ninja.x+ninja.w/2, p.y, 5);
+        }
+      }
+    }
+  });
+
+  // Recycle platforms that fell off screen
+  let topY = Math.min(...platforms.map(p=>p.y));
+  while (topY > -H * 0.5) {
+    topY -= H * 0.14;
+    spawnPlatform(topY);
+    topY = Math.min(...platforms.map(p=>p.y));
+  }
+  platforms = platforms.filter(p => p.y < H + 60 && !p.broken);
+
+  // ── OBSTACLES
+  let spawnInterval = Math.max(50, 160 - score * 0.5);
+  if (frameCount % Math.round(spawnInterval) === 0) spawnObstacle(-H*0.1);
+  if (frameCount % 300 === 0) spawnStar(-H*0.05);
+
+  obstacles.forEach(o => {
+    o.y    += speed * 0.9;
+    o.x    += o.vx;
+    o.rot  += o.rotSpd;
+    o.phase += 0.05;
+
+    if (o.type === 'bird') {
+      o.x += Math.sin(o.phase)*1.5;
+      o.y += Math.cos(o.phase)*0.3;
+    }
+    if (o.type === 'bomb') {
+      o.x += Math.sin(o.phase)*2;
+    }
+
+    // Bounce shurikens off walls
+    if (o.type === 'shuriken') {
+      if (o.x < WALL_W()+5)   { o.x = WALL_W()+5;   o.vx = Math.abs(o.vx); }
+      if (o.x > WALL_R()-5)    { o.x = WALL_R()-5;   o.vx = -Math.abs(o.vx); }
+    }
+
+    // Collect star
+    if (o.type === 'star' && ninja.alive) {
+      const dx = (ninja.x+ninja.w/2)-o.x, dy=(ninja.y+ninja.h/2)-o.y;
+      if (Math.sqrt(dx*dx+dy*dy) < o.r+ninja.w*0.4) {
+        o.alive = false;
+        ninja.stars++;
+        spawnStarParticles(o.x, o.y);
+      }
+    }
+
+    // Hit ninja
+    if (o.alive && o.type!=='star' && ninja.alive && ninja.invincible<=0) {
+      if (hitNinja(o.x, o.y, o.r*0.85)) {
+        o.alive = false;
+        killNinja();
+      }
+    }
+
+    if (o.y > H + 60) o.alive = false;
+  });
+  obstacles = obstacles.filter(o => o.alive);
+
+  // ── PARTICLES
+  particles.forEach(p => {
+    p.x  += p.vx;
+    p.y  += p.vy;
+    p.vy += 0.06;
+    p.vx *= 0.97;
+    p.life -= p.decay;
+    if (p.spin !== undefined) p.spin += p.spinSpd;
+    // Scroll with world
+    p.y += speed * 0.3;
+  });
+  particles = particles.filter(p => p.life > 0);
+}
+
+function killNinja() {
+  if (!ninja.alive) return;
+  ninja.alive = false;
+  spawnDeathParticles(ninja.x+ninja.w/2, ninja.y+ninja.h/2);
+  combo = 0;
+  setTimeout(showGameOver, 900);
+}
+
+// ═══════════════════════════════════════════════════
+// DRAW
+// ═══════════════════════════════════════════════════
+function drawBG() {
+  // Sky gradient — indigo to black
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0,   '#050510');
+  sky.addColorStop(0.5, '#0d0d1e');
+  sky.addColorStop(1,   '#141420');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  for (let i = 0; i < 40; i++) {
+    const sx = (i*137 + scrollY*0.02) % W;
+    const sy = (i*89  + scrollY*0.05) % H;
+    const sr = 0.5 + (i%3)*0.5;
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Ink wash mountains — 3 parallax layers
+  bgLayers.forEach((layer, li) => {
+    const alpha = [0.06, 0.10, 0.15][li];
+    ctx.fillStyle = `rgba(180,160,100,${alpha})`;
+    ctx.beginPath();
+    const off = (scrollY * layer.speed) % (W * 1.5);
+    layer.peaks.forEach((pk, i) => {
+      const px = (pk.x - off % W + W*2) % (W*1.5) - W*0.25;
+      if (i === 0) ctx.moveTo(px - W*0.15, H);
+      ctx.quadraticCurveTo(px, H - pk.h, px + W*0.14, H);
+    });
+    ctx.lineTo(W + 10, H); ctx.lineTo(-10, H); ctx.closePath(); ctx.fill();
+  });
+
+  // Moon
+  const moonX = W * 0.78, moonY = H * 0.12;
+  ctx.fillStyle = 'rgba(255,240,200,0.06)';
+  ctx.beginPath(); ctx.arc(moonX, moonY, W*0.1, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f5edd0'; ctx.shadowColor='#f5edd0'; ctx.shadowBlur=20;
+  ctx.beginPath(); ctx.arc(moonX, moonY, W*0.055, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+}
+
+function drawWalls() {
+  const ww = WALL_W();
+
+  // Gradient fill for both walls
+  const wallGrad = ctx.createLinearGradient(0, 0, ww, 0);
+  wallGrad.addColorStop(0,   '#0a0a14');
+  wallGrad.addColorStop(0.7, '#141428');
+  wallGrad.addColorStop(1,   '#1e1e38');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, 0, ww, H);
+
+  const wallGradR = ctx.createLinearGradient(W-ww, 0, W, 0);
+  wallGradR.addColorStop(0, '#1e1e38');
+  wallGradR.addColorStop(0.3,'#141428');
+  wallGradR.addColorStop(1,  '#0a0a14');
+  ctx.fillStyle = wallGradR;
+  ctx.fillRect(W-ww, 0, ww, H);
+
+  // Wall inner edge glow
+  ctx.strokeStyle = 'rgba(200,176,96,0.18)';
+  ctx.lineWidth   = 1.5;
+  ctx.beginPath(); ctx.moveTo(ww, 0); ctx.lineTo(ww, H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W-ww, 0); ctx.lineTo(W-ww, H); ctx.stroke();
+
+  // Vertical bamboo texture on walls
+  ctx.strokeStyle = 'rgba(200,176,96,0.06)';
+  ctx.lineWidth   = 1;
+  const segH = 36;
+  const wallOffset = scrollY % segH;
+  for (let y = -segH + wallOffset; y < H + segH; y += segH) {
+    // Left wall knot
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ww, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W-ww, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // Wall carvings (kanji-like vertical lines at interval)
+  ctx.fillStyle = 'rgba(200,176,96,0.08)';
+  ctx.font = `${ww*0.55}px 'Zen Antique'`;
+  ctx.textAlign = 'center';
+  const chars = ['道','忍','山','月','風','水','火','天'];
+  const charSpacing = H * 0.16;
+  const charOff = (scrollY * 0.4) % charSpacing;
+  for (let i = 0; i < 9; i++) {
+    const cy = i * charSpacing - charOff;
+    ctx.fillText(chars[i%chars.length], ww/2, cy);
+    ctx.fillText(chars[(i+4)%chars.length], W-ww/2, cy);
+  }
+  ctx.textAlign = 'left';
+}
+
+function drawPlatforms() {
+  platforms.forEach(p => {
+    if (p.broken) return;
+    const flash = p.breakTimer > 0 && Math.floor(p.breakTimer/4)%2===0;
+
+    // Bamboo platform — brown gradient
+    const pg = ctx.createLinearGradient(p.x, p.y, p.x, p.y+p.h);
+    pg.addColorStop(0, flash ? '#d4a017' : '#8b6914');
+    pg.addColorStop(1, flash ? '#a07010' : '#5a4010');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.roundRect(p.x, p.y, p.w, p.h, 3);
+    ctx.fill();
+
+    // Top highlight
+    ctx.fillStyle = flash ? 'rgba(255,220,80,0.5)' : 'rgba(255,220,100,0.2)';
+    ctx.beginPath();
+    ctx.roundRect(p.x+1, p.y+1, p.w-2, p.h*0.35, 2);
+    ctx.fill();
+
+    // Bamboo knots
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    p.knots.forEach(kx => {
+      if (kx < p.w) {
+        ctx.fillRect(p.x + kx - 1, p.y, 2, p.h);
+      }
+    });
+
+    // Break indicator dots
+    if (p.type === 'break') {
+      ctx.fillStyle = 'rgba(192,57,43,0.6)';
+      ctx.beginPath(); ctx.arc(p.x+p.w/2, p.y-4, 2.5, 0, Math.PI*2); ctx.fill();
+    }
+  });
+}
+
+function drawObstacles() {
+  obstacles.forEach(o => {
+    if (!o.alive) return;
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.rotate(o.rot);
+
+    if (o.type === 'shuriken') {
+      // 4-pointed shuriken in ink style
+      ctx.fillStyle = '#8899aa';
+      ctx.shadowColor = '#aabbcc'; ctx.shadowBlur = 6;
+      for (let i = 0; i < 4; i++) {
+        ctx.save(); ctx.rotate(i * Math.PI/2);
+        ctx.beginPath();
+        ctx.moveTo(0, -o.r);
+        ctx.lineTo(o.r*0.4, -o.r*0.35);
+        ctx.lineTo(o.r, 0);
+        ctx.lineTo(o.r*0.35, o.r*0.35);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#445566';
+      ctx.beginPath(); ctx.arc(0, 0, o.r*0.22, 0, Math.PI*2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+    } else if (o.type === 'bird') {
+      // Ink brush bird
+      ctx.fillStyle = '#1a1a2e';
+      ctx.strokeStyle = '#8899aa'; ctx.lineWidth=1.5;
+      ctx.shadowColor='#8899aa'; ctx.shadowBlur=4;
+      ctx.beginPath();
+      ctx.ellipse(0,0, o.r*1.3, o.r*0.5, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      // Wings — flapping
+      const wingAng = Math.sin(o.phase*3)*0.4;
+      ctx.save(); ctx.rotate(-wingAng);
+      ctx.beginPath(); ctx.moveTo(-o.r*0.3, 0); ctx.quadraticCurveTo(-o.r*1.2, -o.r*0.8, -o.r*1.6, 0); ctx.stroke();
+      ctx.restore(); ctx.save(); ctx.rotate(wingAng);
+      ctx.beginPath(); ctx.moveTo( o.r*0.3, 0); ctx.quadraticCurveTo( o.r*1.2, -o.r*0.8,  o.r*1.6, 0); ctx.stroke();
+      ctx.restore();
+      ctx.shadowBlur=0;
+
+    } else if (o.type === 'bomb') {
+      // Round bomb
+      ctx.fillStyle = '#1a1a1a';
+      ctx.strokeStyle = '#445566'; ctx.lineWidth=1.5;
+      ctx.shadowColor='rgba(192,57,43,0.4)'; ctx.shadowBlur=8;
+      ctx.beginPath(); ctx.arc(0,0, o.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      // Fuse
+      ctx.strokeStyle='#aa8833'; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(o.r*0.4, -o.r*0.7);
+      ctx.quadraticCurveTo(o.r*0.9, -o.r*1.3, o.r*0.5, -o.r*1.6);
+      ctx.stroke();
+      // Spark
+      if (Math.sin(o.phase*8)>0) {
+        ctx.fillStyle='#ffdd44'; ctx.shadowColor='#ffdd44'; ctx.shadowBlur=10;
+        ctx.beginPath(); ctx.arc(o.r*0.5,-o.r*1.6, 3, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.shadowBlur=0;
+
+    } else if (o.type === 'star') {
+      // Collectible star — gold
+      ctx.shadowColor='#d4a017'; ctx.shadowBlur=14;
+      ctx.fillStyle='#d4a017';
+      const bob = Math.sin(o.phase)*3;
+      ctx.translate(0, bob);
+      // 5-point star
+      ctx.beginPath();
+      for (let i=0;i<10;i++) {
+        const a = (i/10-0.25)*Math.PI*2;
+        const r = i%2===0 ? o.r : o.r*0.45;
+        if(i===0) ctx.moveTo(Math.cos(a)*r, Math.sin(a)*r);
+        else ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur=0;
+    }
+
+    ctx.restore();
+  });
+}
+
+function drawNinja() {
+  if (!ninja.alive) return;
+  const nx=ninja.x, ny=ninja.y, nw=ninja.w, nh=ninja.h;
+  const onLeft = ninja.wall==='left';
+
+  // Motion trail
+  ninja.trail.forEach((t,i) => {
+    ctx.globalAlpha = t.t * 0.3;
+    ctx.fillStyle = '#c8b060';
+    const tr = nw*0.25*t.t;
+    ctx.beginPath(); ctx.arc(t.x, t.y, tr, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  ctx.translate(nx + nw/2, ny + nh/2);
+  if (!onLeft) ctx.scale(-1, 1); // flip to face away from wall
+
+  // Slash effect
+  if (ninja.slashTimer > 0) {
+    const sw = ninja.slashTimer/12;
+    ctx.strokeStyle = `rgba(200,176,96,${sw*0.8})`;
+    ctx.lineWidth   = 2;
+    ctx.shadowColor = '#c8b060'; ctx.shadowBlur = 12*sw;
+    ctx.beginPath();
+    ctx.moveTo(-nw*0.5, -nh*0.1);
+    ctx.lineTo( nw*1.2, -nh*0.35);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Body proportions: 0,0 is center
+  const run = Math.sin(ninja.runFrame * Math.PI);
+
+  // LEGS
+  const legOff = run * nh * 0.12;
+  ctx.fillStyle = '#1a1a2e';
+  // Back leg
+  ctx.beginPath();
+  ctx.roundRect(-nw*0.2, nh*0.08-legOff, nw*0.22, nh*0.42, 3);
+  ctx.fill();
+  // Front leg
+  ctx.beginPath();
+  ctx.roundRect( nw*0.02, nh*0.08+legOff, nw*0.22, nh*0.42, 3);
+  ctx.fill();
+  // Feet / tabi
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.roundRect(-nw*0.22, nh*0.45-legOff, nw*0.3, nh*0.1, 2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect( nw*0.0,  nh*0.45+legOff, nw*0.3, nh*0.1, 2); ctx.fill();
+
+  // BODY (gi - dark blue)
+  ctx.fillStyle = '#12122a';
+  ctx.beginPath();
+  ctx.roundRect(-nw*0.42, -nh*0.38, nw*0.84, nh*0.5, 4);
+  ctx.fill();
+  // Gi diagonal fold
+  ctx.strokeStyle = 'rgba(200,176,96,0.25)'; ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(-nw*0.1, -nh*0.38);
+  ctx.lineTo(-nw*0.05, nh*0.1);
+  ctx.stroke();
+
+  // SCARF / sash (red)
+  ctx.fillStyle = '#c0392b';
+  ctx.shadowColor='#c0392b'; ctx.shadowBlur=5;
+  ctx.beginPath();
+  ctx.roundRect(-nw*0.42, -nh*0.02, nw*0.84, nh*0.12, 2);
+  ctx.fill();
+  ctx.shadowBlur=0;
+
+  // ARM + weapon
+  ctx.fillStyle = '#12122a';
+  const armAng = ninja.slashTimer>0 ? -0.5 : 0.1+run*0.15;
+  ctx.save(); ctx.rotate(armAng);
+  ctx.beginPath(); ctx.roundRect(nw*0.18, -nh*0.3, nw*0.2, nh*0.32, 2); ctx.fill();
+  // Kunai / sword
+  ctx.fillStyle = '#8899aa';
+  ctx.beginPath();
+  ctx.moveTo(nw*0.34, -nh*0.28);
+  ctx.lineTo(nw*0.42, -nh*0.28);
+  ctx.lineTo(nw*0.38, -nh*0.55);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  // HEAD / mask
+  // Hair bun
+  ctx.fillStyle = '#0d0d18';
+  ctx.beginPath(); ctx.arc(0, -nh*0.48, nw*0.36, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath(); ctx.arc(nw*0.1, -nh*0.5, nw*0.28, 0, Math.PI*2); ctx.fill();
+  // Mask (dark blue)
+  ctx.fillStyle = '#1a1a38';
+  ctx.beginPath();
+  ctx.arc(0, -nh*0.4, nw*0.32, 0.2, Math.PI-0.2); ctx.fill();
+  // Eyes (gold)
+  ctx.fillStyle = '#d4a017';
+  ctx.shadowColor='#d4a017'; ctx.shadowBlur=6;
+  ctx.beginPath(); ctx.ellipse(nw*0.08, -nh*0.44, nw*0.1, nw*0.06, 0, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+  // Headband
+  ctx.fillStyle='#c0392b';
+  ctx.beginPath(); ctx.roundRect(-nw*0.38,-nh*0.5,nw*0.76,nw*0.14,2); ctx.fill();
+
+  // Stars collected (small glow orbs on body)
+  if (ninja.stars > 0) {
+    ctx.fillStyle='#d4a017'; ctx.shadowColor='#d4a017'; ctx.shadowBlur=8;
+    ctx.font=`${nw*0.5}px serif`;
+    ctx.textAlign='center';
+    ctx.fillText('★', 0, -nh*0.62);
+    ctx.shadowBlur=0; ctx.textAlign='left';
+  }
+
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    if (p.type==='blossom') {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.spin||0);
+      ctx.fillStyle = p.color + p.life + ')';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI*2); ctx.fill();
+      // Petal detail
+      ctx.fillStyle = `rgba(255,200,200,${p.life*0.4})`;
+      ctx.beginPath(); ctx.ellipse(0,-p.r*0.5, p.r*0.4, p.r*0.7, 0, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = p.color + p.life + ')';
+      ctx.shadowColor = p.color + '0.6)';
+      ctx.shadowBlur  = p.type==='spark'||p.type==='star' ? 8 : 0;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    }
+  });
+  ctx.globalAlpha=1; ctx.shadowBlur=0;
+}
+
+function drawHUD() {
+  // Combo display
+  if (combo > 1) {
+    const alpha = Math.min(1, 1);
+    ctx.fillStyle = `rgba(212,160,23,0.9)`;
+    ctx.shadowColor='#d4a017'; ctx.shadowBlur=10;
+    ctx.font = `bold ${W*0.08}px 'Zen Antique'`;
+    ctx.textAlign = 'center';
+    ctx.fillText(combo + 'x', W/2, H*0.12);
+    ctx.font = `${W*0.03}px 'Share Tech Mono'`;
+    ctx.fillStyle='rgba(212,160,23,0.55)';
+    ctx.fillText('COMBO', W/2, H*0.16);
+    ctx.shadowBlur=0; ctx.textAlign='left';
+  }
+
+  // Speed indicator — subtle streak lines at top
+  if (speed > 3) {
+    const streaks = Math.floor((speed-3)*5);
+    ctx.strokeStyle='rgba(200,176,96,0.06)';
+    ctx.lineWidth=1;
+    for (let i=0;i<streaks;i++) {
+      const sy=(frameCount*3+i*37)%H;
+      ctx.beginPath(); ctx.moveTo(WALL_W(),sy); ctx.lineTo(W-WALL_W(),sy); ctx.stroke();
+    }
+  }
+}
+
+function drawScene() {
+  ctx.clearRect(0,0,W,H);
+  drawBG();
+  drawWalls();
+  drawPlatforms();
+  drawParticles();
+  drawObstacles();
+  drawNinja();
+  drawHUD();
+}
+
+// ═══════════════════════════════════════════════════
+// GAME LOOP
+// ═══════════════════════════════════════════════════
+function gameLoop() {
+  update();
+  drawScene();
+  animId = requestAnimationFrame(gameLoop);
+}
+
+// ═══════════════════════════════════════════════════
+// START / END
+// ═══════════════════════════════════════════════════
+function startGame() {
+  state='playing';
+  score=0; combo=0; maxCombo=0;
+  scrollY=0; speed=0.6;
+  frameCount=0;
+  obstacles=[]; particles=[];
+
+  document.getElementById('score-el').textContent='0';
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('ov-stats').classList.remove('show');
+
+  initNinja();
+  initPlatforms();
+  initBGLayers();
+
+  if (!animId) gameLoop();
+}
+
+function showGameOver() {
+  state='dead';
+  const ov=document.getElementById('overlay');
+  ov.classList.remove('hidden');
+  document.getElementById('ov-icon').textContent='忍';
+  document.getElementById('ov-title').textContent='CAÍDO';
+  document.getElementById('ov-sub').textContent='EL NINJA HA CAÍDO · REKORD: '+hiScore;
+  document.getElementById('ov-stats').classList.add('show');
+  document.getElementById('ov-score').textContent=score;
+  document.getElementById('ov-combo').textContent=maxCombo;
+  document.querySelector('.ov-btn').textContent='↺ INTENTAR DE NUEVO';
+}
+
+// ═══════════════════════════════════════════════════
+// INPUT
+// ═══════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='ArrowLeft'||e.code==='ArrowRight'){
+    e.preventDefault();
+    if(state==='playing') jump();
+    else if(state==='start'||state==='dead') startGame();
+  }
+});
+
+// Single unified tap/click handler — prevent double firing
+let lastTap=0;
+function handleTap(e) {
+  e.preventDefault();
+  const now=Date.now();
+  if(now-lastTap<80) return;
+  lastTap=now;
+  if(state==='playing') jump();
+}
+
+canvas.addEventListener('touchstart', handleTap, {passive:false});
+canvas.addEventListener('mousedown',  handleTap, {passive:false});
+
+if (!animId) gameLoop();
+</script>
+</body>
+</html>
